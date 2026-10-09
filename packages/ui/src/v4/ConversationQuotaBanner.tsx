@@ -68,12 +68,16 @@ export function ConversationQuotaBanner({
   onUpgrade,
   onDismiss,
   onShown,
+<<<<<<< HEAD
   creditsProviderId,
   creditsScope,
   creditsRolloutEnabled,
   canOpenCreditsPurchase,
   creditsPurchaseEligibility,
   onCreditsRefresh,
+=======
+  resume,
+>>>>>>> 8fda686f (fork(ui): quota-interrupted session resume button)
 }: {
   state: SessionQuotaBannerState;
   visible?: boolean;
@@ -83,12 +87,22 @@ export function ConversationQuotaBanner({
   onUpgrade?: () => void;
   onDismiss: () => void;
   onShown?: () => void;
+<<<<<<< HEAD
   creditsProviderId?: string | null;
   creditsScope?: string;
   creditsRolloutEnabled: boolean;
   canOpenCreditsPurchase: () => Promise<boolean>;
   creditsPurchaseEligibility?: CreditsPurchaseEligibility;
   onCreditsRefresh?: () => Promise<void>;
+=======
+  /** fork resumeTurn：在场 ⇒ 横幅不可关闭（scenario 7：关闭不得掩盖 Resume 入口）。 */
+  resume?: {
+    enabled: boolean;
+    hint?: string | null;
+    pending?: boolean;
+    onResume: () => void;
+  };
+>>>>>>> 8fda686f (fork(ui): quota-interrupted session resume button)
 }) {
   const { intl, locale } = useZCodeIntl();
   const [page, setPage] = useState<{
@@ -182,6 +196,19 @@ export function ConversationQuotaBanner({
               </div>
             </div>
             <div className="ml-auto flex flex-wrap items-center gap-1">
+              {resume ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-auto shrink-0 gap-1.5 rounded-full"
+                  disabled={!resume.enabled || resume.pending === true}
+                  title={resume.enabled ? undefined : (resume.hint ?? undefined)}
+                  onClick={resume.onResume}
+                >
+                  {intl.formatMessage({ id: "chat.quota.action.resume" })}
+                </Button>
+              ) : null}
               {showCreditsActions && (
                 <div className="inline-flex shrink-0 items-center gap-1">
                   {state.kind !== "personal-credits" && creditsPurchaseEligibility?.canPurchase && (
@@ -237,7 +264,7 @@ export function ConversationQuotaBanner({
                   ) : null}
                 </div>
               ) : null}
-              {state.dismissible ? (
+              {state.dismissible && !resume ? (
                 <Button
                   type="button"
                   variant="ghost"
