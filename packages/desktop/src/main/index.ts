@@ -13,6 +13,7 @@ import { installRequestSecurityDiagnostics } from "./request-security-edition/in
 import { createLocalTtftExporter } from "./localTtftExporter.js";
 /* eslint-disable max-lines */
 import "./desktopEarlyDataBaseDirBootstrap.js";
+import { requestAppRelaunch } from "./appRelaunch.js";
 import "./desktopEarlyChromiumHardwareAccelerationBootstrap.js";
 import { powerMonitor, powerSaveBlocker } from "electron";
 import { crashCapturePaths } from "./appCrashCaptureBootstrap.js";
@@ -2020,7 +2021,7 @@ async function executeDesktopCommandForApp(
         return;
       }
       await prepareAppQuit("desktop-command-relaunch");
-      app.relaunch();
+      requestAppRelaunch({ logger });
       app.quit();
     },
     beforeClearAllData: () => {
