@@ -43,6 +43,8 @@ export async function handleOAuthCallbackSuccess(params: {
   setOAuthError: (error: string | null) => void;
   /** 登录结局埋点的回调路径；缺省不报 app_login_result（只有本窗口发起的登录才有）。 */
   flow?: "polling" | "deep_link";
+  /** hydra：账号切换复用本刷新序列，遥测事件名与登录区分开 */
+  successTelemetryElementName?: string;
 }) {
   const loginProvider = resolveProviderTelemetryLabel(params.result.provider);
   params.setUser(params.result.userInfo);
@@ -65,7 +67,7 @@ export async function handleOAuthCallbackSuccess(params: {
     void reportAppTelemetryEvent(
       params.platform,
       {
-        elementName: "app_login_success",
+        elementName: params.successTelemetryElementName ?? "app_login_success",
         eventRegion: "app_profile",
         eventType: "view",
         eventExtraDetail: {
