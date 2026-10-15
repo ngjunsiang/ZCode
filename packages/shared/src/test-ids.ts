@@ -520,6 +520,8 @@ export const TID_SETTINGS_BROWSER_EXTENSION_ROW = "settings-browser-extension-ro
 export const TID_SETTINGS_BROWSER_EXTENSION_STATUS = "settings-browser-extension-status";
 /** 浏览器设置扩展连接行：安装步骤里可点击的扩展页地址 */
 export const TID_SETTINGS_BROWSER_EXTENSIONS_PAGE_LINK = "settings-browser-extensions-page-link";
+/** 常规设置中的配额自动恢复开关（fork ADR-026） */
+export const TID_SETTINGS_AUTO_RESUME_SWITCH = "settings-auto-resume-switch";
 /** 设置页通用分区的界面语言下拉触发器 */
 export const TID_SETTINGS_LOCALE_SELECT_TRIGGER = "settings-locale-select-trigger";
 /** 设置页通用分区的界面语言下拉项（动态后缀为 locale preference） */
