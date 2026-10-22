@@ -2706,6 +2706,7 @@ exceptions:
     paths:
       - apps/zcode-cli/packages/cli/src/browser-state-option.ts
     reason: --browser-state 与 --no-browser-state 的参数校验与来源解析（docs/browser-use/2026-11-17-cli-browser-state-spec.md §4），只被已有 unmanaged 的 CLI 入口 run.ts 调用。不新增模块边界或状态 owner；接管整个 zcode-cli 不在本次范围内。
+<<<<<<< HEAD
   - id: subagent-own-background-work-run-end
     rule: unmanaged-new-file
     paths: [apps/zcode-cli/packages/core/src/subagent/child-run-end.ts]
@@ -2737,3 +2738,24 @@ exceptions:
     rule: unmanaged-new-file
     paths: [packages/desktop/src/main/desktopWindowTransform.ts]
     reason: v4.2.0 已合入的 Linux 窗口缩放/拖动状态跟踪器（commit 3f367f4680），位于既有的 desktopWindowChrome.ts 同目录并仅由其调用以在非拖动期间移除外壳 clip-path；原提交漏登架构例外，不新增模块边界，接管整个 desktop 主进程目录不在本次开源同步范围内。
+  # fork U76（ADR-031）：ResumeTurn/Auto-Resume 家族的 fork-new 文件。这些文件在
+  # 3.15.1 系列已存在；上游 3.16.x/3.17.x 的 newFilesRequireManagedModule 把它们按
+  # 「新文件」命中本规则。fork 纪律是真实逻辑住 fork-new 文件、上游文件只收 1–3 行锚点
+  # 接入（.fork/PATCHES.md F-series），不为接入而把上游目录整体登记为 managed 模块。
+  - id: fork-resume-family-files
+    rule: unmanaged-new-file
+    paths:
+      - apps/zcode-cli/packages/bootstrap/src/zcode-protocol-v4/commands/handlers/resume-turn.ts
+      - apps/zcode-cli/packages/core/src/runtime/methods/quota-resume-tail-sanitizer.ts
+      - packages/desktop/src/main/appRelaunch.ts
+      - packages/desktop/src/scheduler/misfire.ts
+      - packages/services/src/session/automationActionRules.ts
+      - packages/services/src/session/automationResumePolicy.ts
+      - packages/services/src/session/quotaResumeEntitlementRequest.ts
+      - packages/services/src/zcode-agent/autoResumeHostScheduler.ts
+      - packages/ui/src/lib/quotaBannerErrorClassification.ts
+      - packages/ui/src/lib/quotaResumeEntitlementOptions.ts
+      - packages/ui/src/v4/sessionQuotaResumeState.ts
+      - packages/ui/src/v4/useAutoResume.ts
+      - packages/ui/src/v4/useQuotaResume.ts
+    reason: Fork-local files that predate the 3.16.x new-files gate; isolated by design (I-9 divergence documentation, .fork/PATCHES.md F-series).
