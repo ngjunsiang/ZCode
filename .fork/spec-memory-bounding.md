@@ -223,7 +223,7 @@ in one record.
   nor emits; escalation/demotion resets the refresh counter; critical
   refreshes do not re-fire the OS notification.
 
-## S8 — graduated response: top-bar budget chip + rotating operator actions + watchdog-triggered agent guidance (U95/N29, spec'd 2026-11-30)
+## S8 — graduated response: top-bar budget chip + rotating operator actions + watchdog-triggered agent guidance (U95/N29, approved + landed 2026-11-30)
 
 **Background.** 2026-11-30 sustained episode: the scope sat pegged at its 4G
 swap cap (4094–4096/4096) for hours while RAM stayed mid-budget
