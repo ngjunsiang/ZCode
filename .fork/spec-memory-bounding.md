@@ -223,6 +223,111 @@ in one record.
   nor emits; escalation/demotion resets the refresh counter; critical
   refreshes do not re-fire the OS notification.
 
+## S8 — graduated response: top-bar budget chip + rotating operator actions + watchdog-triggered agent guidance (U95/N29, spec'd 2026-11-30)
+
+**Background.** 2026-11-30 sustained episode: the scope sat pegged at its 4G
+swap cap (4094–4096/4096) for hours while RAM stayed mid-budget
+(2.7–3.3G/6G); the host itself was globally swap-saturated (14.1/15Gi). The
+S7 banner warned but (a) renders as a RootShell overlay that covers the
+pane-header session menu, (b) offers no remediation direction, and (c)
+reaches neither the agents nor the operator with actionable steps. Same-day
+operator finding: disabling unused plugins in the Plugin Marketplace removed
+their per-session MCP fleets and resolved the pressure — the remediation
+exists but the app does not surface it.
+
+**Relationship to ADR-040 ("warn, never act").** This slice AMENDS the
+stance: the watchdog starts advising — non-interrupting guidance into busy
+agent turns, and operator actions surfaced in the chip — but the ADR-040
+rejections stand unchanged: no auto-restart, no automatic session/workspace
+killing, no admission refusal. Every operator action is confirm-gated; every
+agent message is advisory steering only.
+
+**Decisions locked (user design session, 2026-11-30).**
+- D1 the banner becomes a compact chip inside `DesktopTopOverlay` (the h-14
+  top strip), replacing the RootShell overlay render; desktop-only (the
+  payload subscription already no-ops on web/mobile remote).
+- D2 critical = red (destructive palette). Color shift only — no wider
+  banner ever re-appears.
+- D3 operator actions execute in-place, behind confirm dialogs where they
+  change state.
+- D4 exactly one action visible at a time; rotation every 30 s; rotation
+  pauses while hovered/focused; chip width stays stable across actions.
+- D5 guidance is injected into BUSY sessions only (admitted in-flight
+  turn). Guide delivery against an idle session would START a turn (token
+  cost, nobody home to act) — excluded.
+- D6 injection fires on escalation to critical OR when a warning episode
+  reaches 30 min of age; once per episode per session. Episode ids are
+  minted on escalation and reused by in-episode refreshes (N28), so dedupe
+  on episode id is exact.
+
+**Owners + event order.**
+
+```
+main watchdog (10s tick)                  renderer                            CLI (per busy session)
+  sample → ratios → level
+  escalate to critical ──payload→ all windows──▶ store.applyWarning
+  warning episode ≥30min (once) ───────────────▶  chip renders (amber/red)
+                                                  on transition|sustained, per BUSY session:
+                                                    v4 send requestedDelivery:"guide" ──▶ CommandInbox admission
+                                                                                           guide admitted → injected into
+                                                                                           the running turn (no restart)
+  hysteresis clear ──resolved payload──▶ chip hides; episode closed; injection re-arms on next episode
+```
+
+- **N29** `memoryBudgetWatchdog.ts`: episode-age tracking (episode start
+  timestamp survives demotions — same lifecycle as the episode id, which
+  already does). `MemoryBudgetWarningPayload` gains optional
+  `sustainedWarning: boolean` (`packages/shared/src/platform.ts` type +
+  `validation.ts` zod optional — old consumers unaffected): set `true`
+  exactly once when a warning-level episode reaches 30 min, then carried on
+  that episode's refresh payloads until it ends. Transition/refresh cadence
+  unchanged (N28 semantics intact).
+- **U95** renderer: `MemoryBudgetChip` rendered inside `DesktopTopOverlay`'s
+  interactive row (`pointer-events-auto` + `[app-region:no-drag]` — the
+  established pattern at :135); the RootShell `<MemoryBudgetBanner />`
+  render is removed. Chip = icon + level label + one-line current/limit
+  numbers; amber at warning, red at critical; hides only on the resolved
+  push. The injection handler rides the existing `useMemoryBudgetWarnings`
+  subscription: busy-session enumeration via the task service (in-flight
+  admitted-turn state, `control.canStop`-style), then one v4 send per
+  session with `requestedDelivery: "guide"`; message = banner numbers + 2–3
+  remediation bullets (close browser windows you own; stop background
+  processes you started); dedupe per episode id per session.
+- **Operator actions** (U95 + one main helper): catalog v1, rotated per D4 —
+  1. *Disable unused plugins*: opens the Plugin Marketplace filtered to
+     enabled plugins. Navigation IS the action — blind disable needs a
+     chooser, so this one leg is navigate-not-execute (deviation from D3
+     flagged for spec review).
+  2. *Close idle agent browsers*: new `IPlatformService` method (renderer
+     cannot read /proc — platform-ops boundary) → main kills `chrome`
+     processes carrying an `ms-playwright-mcp` user-data-dir profile whose
+     owning MCP pair is idle; confirm dialog first; agents relaunch
+     browsers on demand (verified behavior).
+  3. *Restart app*: existing relaunch path; confirm dialog first.
+  Rotation: 30 s interval, hover/focus pause, stable min-width; labels i18n
+  (en-US / zh-CN); `TID_MEMORY_BUDGET_BANNER` kept on the chip.
+
+**Acceptance scenarios.**
+- E8: normal→critical → chip red; every busy session receives exactly one
+  guidance message; idle sessions receive none (D5).
+- E9: warning episode crosses 30 min → `sustainedWarning` true exactly once
+  → one guidance message per busy session; subsequent ≈60 s refreshes (same
+  episode id) inject nothing.
+- E10: escalation warning→critical after sustained mints a new episode id →
+  one fresh injection round (by design).
+- E11: rotation advances every 30 s, pauses on hover/focus, width stable;
+  browser action with confirm kills only `ms-playwright-mcp` chrome; restart
+  action with confirm relaunches; plugins action opens the filtered
+  Marketplace.
+- E12: resolved push → chip hides, no injection; next episode re-arms.
+- E13: non-Linux / missing limits → no chip, no injection (S7 E4
+  inherited); web/mobile remote unaffected (subscription no-op inherited).
+
+**Out of scope (root causes stay separate slices).** MCP-pool idle-retire,
+close-session-without-delete verb, healthy-pane workspace restart, persisted-
+session registry pruning; the external operator sweep script remains the
+interim tool.
+
 ## S4 — per-session cgroup isolation (spec for review, decision = ADR-038)
 
 **Goal:** one runaway session must die alone; oomd victim selection becomes
