@@ -2096,6 +2096,9 @@ const enUS: Record<string, string> = {
   "app.memoryBudget.notificationTitle": "ZCode memory budget nearly exhausted",
   "app.memoryBudget.notificationBody":
     "ZCode is approaching its memory ceiling and may freeze. Please restart it soon.",
+  // S8/U95-N29 top-bar chip (short labels — the long warning/critical sentences stay for a11y/announcement)
+  "app.memoryBudget.chipWarning": "Memory budget low",
+  "app.memoryBudget.chipCritical": "Memory budget critical",
   "logout.confirm.title": "Disconnect and restart ZCode?",
   "logout.confirm.descriptionWithRunningSessions":
     "{count} session(s) are currently running. Disconnecting will interrupt them and restart the app.",

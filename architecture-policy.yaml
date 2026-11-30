@@ -2780,5 +2780,5 @@ exceptions:
       - packages/desktop/src/main/memoryBudgetWatchdog.ts
       - packages/ui/src/store/memoryBudgetStore.ts
       - packages/ui/src/hooks/useMemoryBudgetWarnings.ts
-      - packages/ui/src/MemoryBudgetBanner.tsx
-    reason: Fork-new files of the memory-budget watchdog (I-13, U93/N27, .fork/spec-memory-bounding.md S7)；看门狗状态机唯一消费方是 desktopResourceTelemetry 的 10s 采样 tick，renderer 三件只挂 RootShell，无新跨包依赖边。
+      - packages/ui/src/MemoryBudgetChip.tsx
+    reason: Fork-new files of the memory-budget watchdog + S8 graduated response (I-13, U93/N27+U95/N29, .fork/spec-memory-bounding.md S7/S8)；看门狗状态机唯一消费方是 desktopResourceTelemetry 的 10s 采样 tick，订阅常驻 RootShell，chip 渲染于 WorkspaceHeaderActionSection 顶栏右组（MemoryBudgetBanner.tsx 已退役），无新跨包依赖边。
