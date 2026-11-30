@@ -2099,6 +2099,24 @@ const enUS: Record<string, string> = {
   // S8/U95-N29 top-bar chip (short labels — the long warning/critical sentences stay for a11y/announcement)
   "app.memoryBudget.chipWarning": "Memory budget low",
   "app.memoryBudget.chipCritical": "Memory budget critical",
+  // S8/U95-N29 rotating operator actions (one visible at a time, 30s rotation, hover-pause)
+  "app.memoryBudget.actionDisablePlugins": "Disable unused plugins",
+  "app.memoryBudget.actionCloseBrowsers": "Close idle agent browsers",
+  "app.memoryBudget.actionRestartApp": "Restart app",
+  "app.memoryBudget.confirmCloseBrowsersTitle": "Close idle agent browsers?",
+  "app.memoryBudget.confirmCloseBrowsersDescription":
+    "Terminates Chrome windows opened by agents (playwright profiles). Sessions relaunch a browser on demand at the next browser tool call.",
+  "app.memoryBudget.confirmRestartTitle": "Restart ZCode?",
+  "app.memoryBudget.confirmRestartDescription":
+    "Restarting releases all memory held by agent sessions. Running turns will stop.",
+  "app.memoryBudget.browsersClosed": "Closed {count} browser process(es)",
+  // S8/U95-N29 guidance injected into busy sessions via v4 guide delivery
+  "app.memoryBudget.injectIntro":
+    "System notice: host memory budget is under pressure ({stats}). Please help free memory:",
+  "app.memoryBudget.injectBulletBrowsers":
+    "- If you opened browser windows that are no longer needed, close them (browser_close).",
+  "app.memoryBudget.injectBulletProcesses":
+    "- Stop background processes you started (dev servers, builds) that are no longer needed.",
   "logout.confirm.title": "Disconnect and restart ZCode?",
   "logout.confirm.descriptionWithRunningSessions":
     "{count} session(s) are currently running. Disconnecting will interrupt them and restart the app.",
@@ -8119,15 +8137,18 @@ const enUS: Record<string, string> = {
   "chat.quota.action.switchProvider": "Switch provider",
   "chat.quota.action.refresh": "Refresh quota",
   // fork resumeTurn：配额中断会话的续跑入口。
-    "chat.quota.action.resume": "Resume",
+  "chat.quota.action.resume": "Resume",
   // fork Auto-Resume（spec-auto-resume.md U27）
   "chat.quota.action.autoResume": "Auto-Resume at {time}",
   "chat.quota.autoResume.scheduled": "Auto-Resume {time} · click to cancel",
-  "chat.quota.autoResume.scheduledHint": "Scheduled to resume this session automatically when the usage limit resets. Click to cancel.",
-  "chat.quota.autoResume.noResetTime": "Reset time unknown — Auto-Resume is unavailable until the server provides one.",
+  "chat.quota.autoResume.scheduledHint":
+    "Scheduled to resume this session automatically when the usage limit resets. Click to cancel.",
+  "chat.quota.autoResume.noResetTime":
+    "Reset time unknown — Auto-Resume is unavailable until the server provides one.",
   "chat.quota.autoResume.failed": "Auto-Resume scheduling failed.",
   "chat.quota.autoResume.badge": "Auto-Resume",
-  "automations.resume.summary": "Bound-session resume: continues this session automatically when the usage limit resets.",
+  "automations.resume.summary":
+    "Bound-session resume: continues this session automatically when the usage limit resets.",
   "chat.quota.resume.failed": "Resume failed. Please try again.",
 
   // Permissions

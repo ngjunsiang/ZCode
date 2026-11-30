@@ -183,6 +183,9 @@ export function createDesktopPlatform(options: {
     getDesktopWindowChromeState: window.zcode.getDesktopWindowChromeState
       ? () => window.zcode.getDesktopWindowChromeState!()
       : undefined,
+    closeIdleAgentBrowsers: window.zcode.closeIdleAgentBrowsers
+      ? () => window.zcode.closeIdleAgentBrowsers!()
+      : undefined,
     onDesktopWindowChromeStateChanged: window.zcode.onDesktopWindowChromeStateChanged
       ? (handler) => window.zcode.onDesktopWindowChromeStateChanged!(handler)
       : undefined,

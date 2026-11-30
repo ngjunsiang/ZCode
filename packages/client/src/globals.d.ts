@@ -1,5 +1,6 @@
 import type {
   DesktopCommandId,
+  CloseIdleAgentBrowsersResult,
   DesktopZoomState,
   DesktopWindowChromeState,
   DesktopTitleBarTheme,
@@ -263,6 +264,8 @@ declare global {
       onWindowFullscreenChanged(handler: (isFullscreen: boolean) => void): () => void;
       /** 读取窗口最大化状态与系统原生圆角能力 */
       getDesktopWindowChromeState?(): Promise<DesktopWindowChromeState>;
+      /** 关闭闲置 agent 浏览器（S8/U95-N29；仅桌面 preload 暴露） */
+      closeIdleAgentBrowsers?(): Promise<CloseIdleAgentBrowsersResult>;
       /** 订阅窗口最大化状态与系统原生圆角能力变化 */
       onDesktopWindowChromeStateChanged?(
         handler: (state: DesktopWindowChromeState) => void,

@@ -40,6 +40,8 @@ const WARNING_STREAK_SAMPLES = 30;
 const CRITICAL_STREAK_SAMPLES = 12;
 /** 剧集内 stats refresh 节拍：6 个有效样本 ≈60s（与 [memory] 心跳的 ×6 同源）。 */
 const REFRESH_EVERY_N_SAMPLES = 6;
+/** S8/N29：warning 剧集持续多久算「长期高压」——renderer 由此触发 agent 引导注入。 */
+const SUSTAINED_WARNING_MS = 30 * 60_000;
 
 export interface MemoryBudgetWatchdogState {
   level: MemoryBudgetLevel;
@@ -53,6 +55,10 @@ export interface MemoryBudgetWatchdogState {
   criticalNotified: boolean;
   /** 剧集内距上次发射的有效样本数：攒满 REFRESH_EVERY_N_SAMPLES 重发读数。 */
   refreshSamples: number;
+  /** S8/N29：当前剧集起始时刻（升级换新剧集时重置；回 normal 清空）。 */
+  episodeStartedAtMs: number | null;
+  /** S8/N29：warning 剧集已跨越 30min——之后该剧集的所有发射都携带 sustainedWarning。 */
+  sustainedWarningActive: boolean;
 }
 
 type BudgetCounters = Record<string, number | undefined>;
@@ -69,6 +75,8 @@ let state: MemoryBudgetWatchdogState = {
   episodeId: "",
   criticalNotified: false,
   refreshSamples: 0,
+  episodeStartedAtMs: null,
+  sustainedWarningActive: false,
 };
 
 type MemoryBudgetWarningSink = (payload: MemoryBudgetWarningPayload) => void;
@@ -115,6 +123,11 @@ function emit(level: MemoryBudgetLevel): void {
     memHighMib: numberOrUndefined("cgroup.memHighMib"),
     swapCurrentMib: numberOrUndefined("cgroup.swapCurrentMib"),
     swapMaxMib: numberOrUndefined("cgroup.swapMaxMib"),
+    // S8/N29：剧集已跨越 30min 长期高压——随该剧集所有发射携带，renderer 据此
+    // 触发一次 agent 引导注入（episodeId 去重）；normal（剧集结束）不携带。
+    ...(level !== "normal" && state.sustainedWarningActive
+      ? { sustainedWarning: true as const }
+      : {}),
   };
   sink(countersPayload);
 }
@@ -131,7 +144,10 @@ function numberOrUndefined(key: string): number | undefined {
  * 每个采样 tick 调一次（10s）。样本缺字段时不推进也不清零 streak（spec E5：
  * 读数抖动不产生假跃迁）；只有有效样本能改变水位。
  */
-export function evaluateMemoryBudgetSample(counters: BudgetCounters): MemoryBudgetWatchdogState {
+export function evaluateMemoryBudgetSample(
+  counters: BudgetCounters,
+  nowMs: number = Date.now(),
+): MemoryBudgetWatchdogState {
   const { swapRatio, memRatio } = readRatios(counters);
   const hasSwap = swapRatio !== null;
   const hasMem = memRatio !== null;
@@ -169,12 +185,30 @@ export function evaluateMemoryBudgetSample(counters: BudgetCounters): MemoryBudg
       // 升级（含跨级与 warning→critical）换新剧集；降级保留剧集号。
       if (previousLevel === "normal" || level === "critical") {
         state.episodeId = newEpisodeId();
+        state.episodeStartedAtMs = nowMs;
+        // 新剧集重新起算 30min 长期高压（S8/N29）；critical 跃迁本身就会触发
+        // renderer 注入，不依赖该标记。
+        state.sustainedWarningActive = false;
       }
       state.criticalNotified = level === "critical";
     } else {
       state.criticalNotified = false;
+      // 剧集结束（resolved）：长期高压记账一并清场，下个剧集重新起算。
+      state.episodeStartedAtMs = null;
+      state.sustainedWarningActive = false;
     }
     // 跃迁发射即时且重置 refresh 节拍（U94/N28：refresh 只服务稳态剧集）。
+    state.refreshSamples = 0;
+    emit(level);
+  } else if (
+    level === "warning" &&
+    !state.sustainedWarningActive &&
+    state.episodeStartedAtMs !== null &&
+    nowMs - state.episodeStartedAtMs >= SUSTAINED_WARNING_MS
+  ) {
+    // S8/N29：warning 剧集满 30min——恰一次置位并立即发射（不等 ≤60s 的
+    // refresh 节拍，renderer 注入要尽快），其后该剧集所有发射都携带标记。
+    state.sustainedWarningActive = true;
     state.refreshSamples = 0;
     emit(level);
   } else if (level !== "normal" && (hasSwap || hasMem)) {
@@ -201,6 +235,8 @@ export function resetMemoryBudgetWatchdogForTest(): void {
     episodeId: "",
     criticalNotified: false,
     refreshSamples: 0,
+    episodeStartedAtMs: null,
+    sustainedWarningActive: false,
   };
   lastReadingCounters = {};
   sink = null;

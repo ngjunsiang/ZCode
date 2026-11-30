@@ -88,6 +88,7 @@ import type {
   WSLDistro,
   UpdateCheckResultPayload,
   UpdateStatePayload,
+  CloseIdleAgentBrowsersResult,
   DesktopZoomState,
   DesktopWindowChromeState,
   WindowControlsOverlayMetrics,
@@ -376,6 +377,8 @@ export const PlatformChannels = {
   WindowFullscreenChanged: "zcode:window-fullscreen-changed",
   /** Renderer → Main：读取窗口最大化状态与系统原生圆角能力 */
   GetDesktopWindowChromeState: "zcode:get-desktop-window-chrome-state",
+  /** Renderer → Main：关闭闲置 agent 浏览器（S8/U95-N29 内存预算操作） */
+  CloseIdleAgentBrowsers: "zcode:close-idle-agent-browsers",
   /** Main → Renderer：窗口最大化状态与系统原生圆角能力变化 */
   DesktopWindowChromeStateChanged: "zcode:desktop-window-chrome-state-changed",
   /** Main → Renderer：原生窗口控制区安全边距变化 */
@@ -1324,6 +1327,10 @@ export interface PlatformChannelMap {
   [PlatformChannels.GetDesktopWindowChromeState]: {
     request: void;
     response: DesktopWindowChromeState;
+  };
+  [PlatformChannels.CloseIdleAgentBrowsers]: {
+    request: void;
+    response: CloseIdleAgentBrowsersResult;
   };
   [PlatformChannels.DesktopWindowChromeStateChanged]: {
     request: DesktopWindowChromeState;

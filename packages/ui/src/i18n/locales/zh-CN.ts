@@ -1912,6 +1912,23 @@ const zhCN: Record<string, string> = {
   // S8/U95-N29 顶栏 chip 短标签（长句 warning/critical 留给通知与朗读场景）
   "app.memoryBudget.chipWarning": "内存预算吃紧",
   "app.memoryBudget.chipCritical": "内存预算告急",
+  // S8/U95-N29 顶栏轮播操作（单条可见，30s 轮换，hover 暂停）
+  "app.memoryBudget.actionDisablePlugins": "禁用闲置插件",
+  "app.memoryBudget.actionCloseBrowsers": "关闭闲置 agent 浏览器",
+  "app.memoryBudget.actionRestartApp": "重启应用",
+  "app.memoryBudget.confirmCloseBrowsersTitle": "关闭闲置 agent 浏览器？",
+  "app.memoryBudget.confirmCloseBrowsersDescription":
+    "将终止 agent 打开的 Chrome 窗口（playwright profile）。会话在下次调用浏览器工具时按需重启浏览器。",
+  "app.memoryBudget.confirmRestartTitle": "重启 ZCode？",
+  "app.memoryBudget.confirmRestartDescription":
+    "重启会释放全部 agent 会话占用的内存，正在运行的回合将会中断。",
+  "app.memoryBudget.browsersClosed": "已关闭 {count} 个浏览器进程",
+  // S8/U95-N29 经 v4 guide 通道注入忙碌会话的引导文案
+  "app.memoryBudget.injectIntro": "系统提示：宿主内存预算紧张（{stats}）。请协助释放内存：",
+  "app.memoryBudget.injectBulletBrowsers":
+    "- 若你打开的浏览器窗口已不再需要，请关闭（browser_close）。",
+  "app.memoryBudget.injectBulletProcesses":
+    "- 停止你启动且不再需要的后台进程（dev server、构建等）。",
   "logout.confirm.title": "断开连接并重启 ZCode？",
   "logout.confirm.descriptionWithRunningSessions":
     "检测到 {count} 个会话正在运行。断开连接会中断这些会话并重启 App。",
@@ -7670,7 +7687,7 @@ const zhCN: Record<string, string> = {
   "chat.quota.action.switchProvider": "切换供应商",
   "chat.quota.action.refresh": "刷新额度",
   // fork resumeTurn：配额中断会话的续跑入口。
-    "chat.quota.action.resume": "继续任务",
+  "chat.quota.action.resume": "继续任务",
   // fork Auto-Resume（spec-auto-resume.md U28）
   "chat.quota.action.autoResume": "自动恢复于 {time}",
   "chat.quota.autoResume.scheduled": "已调度自动恢复 {time} · 点击取消",

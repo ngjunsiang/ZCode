@@ -259,6 +259,7 @@ export type {
   DesktopCloseToTrayCapability,
   DesktopCommandId,
   CuaOsSupport,
+  CloseIdleAgentBrowsersResult,
   DesktopWindowChromeState,
   DesktopTitleBarTheme,
   DockerContainerInfo,

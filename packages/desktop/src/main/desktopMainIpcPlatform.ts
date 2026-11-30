@@ -37,6 +37,7 @@ import { getApplicationIcon } from "./applicationIcons.js";
 import { exportLogs } from "./exportLogs.js";
 import { resolveCommunityUrl } from "./desktopCommandHandlers.js";
 import { openInEditor } from "./openInEditor.js";
+import { closeIdleAgentBrowserTrees } from "./idleAgentBrowserKiller.js";
 import {
   openResourceManager,
   getResourceUsageSnapshot,
@@ -478,6 +479,8 @@ export function registerPlatformIpcHandlers(options: {
       isWindowTransforming(senderWindow),
     );
   });
+  // S8/U95-N29：关闭闲置 agent 浏览器（renderer confirm 先行；非 Linux 恒 0）。
+  ipcMain.handle(PlatformChannels.CloseIdleAgentBrowsers, () => closeIdleAgentBrowserTrees());
   ipcMain.handle(PlatformChannels.GetInstalledEditors, (_event, filePath?: string) =>
     getInstalledEditors(typeof filePath === "string" ? filePath : undefined),
   );
