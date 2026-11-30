@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { IntlInstance } from "@/i18n/IntlProvider.js";
 import type { MemoryBudgetWarningPayload } from "@zcode/shared";
 
 /**
@@ -20,3 +21,32 @@ export const useMemoryBudgetStore = create<MemoryBudgetState>((set) => ({
     set({ warning: payload });
   },
 }));
+
+/**
+ * S8/U95-N29：把 payload 的 swap/memory 读数格式化成 chip/注入文案共用的
+ * 一行 stats（"swap a/b MB · memory c/d MB"）。缺字段的身体（非 Linux、
+ * cgroup v1）对应部分缺席；两者都缺返回 null。
+ */
+export function formatMemoryBudgetStats(
+  intl: IntlInstance,
+  payload: MemoryBudgetWarningPayload,
+): string | null {
+  const parts: string[] = [];
+  if (payload.swapCurrentMib !== undefined && payload.swapMaxMib !== undefined) {
+    parts.push(
+      intl.formatMessage(
+        { id: "app.memoryBudget.swapValues" },
+        { current: payload.swapCurrentMib, limit: payload.swapMaxMib },
+      ),
+    );
+  }
+  if (payload.memCurrentMib !== undefined && payload.memHighMib !== undefined) {
+    parts.push(
+      intl.formatMessage(
+        { id: "app.memoryBudget.memValues" },
+        { current: payload.memCurrentMib, limit: payload.memHighMib },
+      ),
+    );
+  }
+  return parts.length > 0 ? parts.join(" · ") : null;
+}

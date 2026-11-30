@@ -224,3 +224,130 @@ describe("memoryBudgetWatchdog", () => {
     expect(emitted).toHaveLength(1);
   });
 });
+
+/**
+ * S8/N29 sustained warning（spec-memory-bounding.md S8 验收 E9/E10/E12 主进程侧）：
+ * warning 剧集满 30min → 恰一次置位 sustainedWarning 并立即发射；其后该剧集的
+ * refresh 携带标记；升级 critical 换新剧集（标记清零、critical 跃迁本身不带标记）；
+ * 回 normal 清场，下个剧集重新起算。时间用可注入 nowMs 驱动（10s/样本）。
+ */
+describe("memoryBudgetWatchdog sustained warning (S8/N29)", () => {
+  const STEP = 10_000;
+  const warnCounters = () =>
+    counters({ swapCurrentMib: 3500, swapMaxMib: 4000, memCurrentMib: 3000, memHighMib: 6144 });
+  const criticalCounters = () =>
+    counters({ swapCurrentMib: 3500, swapMaxMib: 4000, memCurrentMib: 6100, memHighMib: 6144 });
+
+  function feed(countersFactory: () => Record<string, number>, count: number, startMs: number) {
+    const payloads: MemoryBudgetWarningPayload[] = [];
+    for (let i = 0; i < count; i += 1) {
+      evaluateMemoryBudgetSample(countersFactory(), startMs + i * STEP);
+      // sink 同步发射——每次 evaluate 后从共享 sink 收集不方便，改在 sink 内收集。
+    }
+    return payloads;
+  }
+
+  function makeCollector() {
+    const payloads: MemoryBudgetWarningPayload[] = [];
+    setMemoryBudgetWarningSink((payload) => payloads.push(payload));
+    return payloads;
+  }
+
+  beforeEach(() => {
+    resetMemoryBudgetWatchdogForTest();
+  });
+
+  it("E9: warning 满 30min 恰一次置位并立即发射；其后 refresh 携带标记；30min 前无标记", () => {
+    const payloads = makeCollector();
+    const t0 = 1_000_000;
+    // 30 个样本进入 warning（第 30 个发射跃迁 payload，无标记）。
+    for (let i = 0; i < 30; i += 1) {
+      evaluateMemoryBudgetSample(warnCounters(), t0 + i * STEP);
+    }
+    expect(getMemoryBudgetWatchdogStateForTest().level).toBe("warning");
+    // 继续 ~29.9min：refresh 有发射但都不带标记。
+    for (let i = 30; i < 209; i += 1) {
+      evaluateMemoryBudgetSample(warnCounters(), t0 + i * STEP);
+    }
+    const markedBefore = payloads.filter((p) => p.sustainedWarning === true);
+    expect(markedBefore).toEqual([]);
+    // 跨越 30min（剧集起始 = 第 30 个样本时刻 t0+29*STEP；209*STEP-29*STEP=1800s）。
+    evaluateMemoryBudgetSample(warnCounters(), t0 + 209 * STEP);
+    const crossings = payloads.filter((p) => p.sustainedWarning === true);
+    expect(crossings).toHaveLength(1);
+    expect(crossings[0]?.level).toBe("warning");
+    expect(getMemoryBudgetWatchdogStateForTest().sustainedWarningActive).toBe(true);
+    // 其后 refresh（每 6 个有效样本）携带标记。
+    payloads.length = 0;
+    for (let i = 210; i < 216; i += 1) {
+      evaluateMemoryBudgetSample(warnCounters(), t0 + i * STEP);
+    }
+    const refreshes = payloads.filter((p) => p.sustainedWarning === true);
+    expect(refreshes).toHaveLength(1);
+    expect(refreshes[0]?.level).toBe("warning");
+  });
+
+  it("E10: 升级 critical 换新剧集——critical 跃迁 payload 不带标记，标记清零", () => {
+    const payloads = makeCollector();
+    const t0 = 1_000_000;
+    for (let i = 0; i < 30; i += 1) {
+      evaluateMemoryBudgetSample(warnCounters(), t0 + i * STEP);
+    }
+    const warningEpisodeId = getMemoryBudgetWatchdogStateForTest().episodeId;
+    // 跨越 30min 置位。
+    for (let i = 30; i <= 209; i += 1) {
+      evaluateMemoryBudgetSample(warnCounters(), t0 + i * STEP);
+    }
+    expect(getMemoryBudgetWatchdogStateForTest().sustainedWarningActive).toBe(true);
+    // 升级 critical（12 个连续样本）。
+    for (let i = 210; i < 222; i += 1) {
+      evaluateMemoryBudgetSample(criticalCounters(), t0 + i * STEP);
+    }
+    expect(getMemoryBudgetWatchdogStateForTest().level).toBe("critical");
+    expect(getMemoryBudgetWatchdogStateForTest().sustainedWarningActive).toBe(false);
+    const criticalPayload = payloads.find((p) => p.level === "critical");
+    expect(criticalPayload).toBeDefined();
+    expect(criticalPayload?.sustainedWarning).toBeUndefined();
+    expect(getMemoryBudgetWatchdogStateForTest().episodeId).not.toBe(warningEpisodeId);
+  });
+
+  it("E12: 回 normal 清场——新 warning 剧集重新起算 30min", () => {
+    const payloads = makeCollector();
+    const t0 = 1_000_000;
+    for (let i = 0; i < 30; i += 1) {
+      evaluateMemoryBudgetSample(warnCounters(), t0 + i * STEP);
+    }
+    for (let i = 30; i <= 209; i += 1) {
+      evaluateMemoryBudgetSample(warnCounters(), t0 + i * STEP);
+    }
+    expect(getMemoryBudgetWatchdogStateForTest().sustainedWarningActive).toBe(true);
+    // swap 退场（<80%）→ normal → 记账清零。
+    const clearing = counters({
+      swapCurrentMib: 3000,
+      swapMaxMib: 4000,
+      memCurrentMib: 3000,
+      memHighMib: 6144,
+    });
+    evaluateMemoryBudgetSample(clearing, t0 + 210 * STEP);
+    expect(getMemoryBudgetWatchdogStateForTest().level).toBe("normal");
+    expect(getMemoryBudgetWatchdogStateForTest().sustainedWarningActive).toBe(false);
+    expect(getMemoryBudgetWatchdogStateForTest().episodeStartedAtMs).toBeNull();
+    // 新 warning 剧集：满 30min 前无标记。
+    for (let i = 211; i < 241; i += 1) {
+      evaluateMemoryBudgetSample(warnCounters(), t0 + i * STEP);
+    }
+    expect(getMemoryBudgetWatchdogStateForTest().level).toBe("warning");
+    const newEpisodeStart = getMemoryBudgetWatchdogStateForTest().episodeStartedAtMs;
+    expect(newEpisodeStart).not.toBeNull();
+    // 新剧集内走 29.9min：仍无标记。
+    for (let i = 241; i < 240 + 179; i += 1) {
+      evaluateMemoryBudgetSample(warnCounters(), newEpisodeStart! + (i - 240) * STEP);
+    }
+    expect(getMemoryBudgetWatchdogStateForTest().sustainedWarningActive).toBe(false);
+    // 跨过 30min：置位 + 立即发射。
+    evaluateMemoryBudgetSample(warnCounters(), newEpisodeStart! + 1800 * 1000);
+    expect(getMemoryBudgetWatchdogStateForTest().sustainedWarningActive).toBe(true);
+    const marks = payloads.filter((p) => p.sustainedWarning === true);
+    expect(marks.length).toBeGreaterThanOrEqual(1);
+  });
+});

@@ -63,6 +63,7 @@ import type {
   BrowserViewRestoredTabShell,
   BrowserViewRestoreTabsRequest,
   BrowserViewportSize,
+  CloseIdleAgentBrowsersResult,
   DesktopZoomState,
   DesktopWindowChromeState,
   DesktopCommandId,
@@ -716,6 +717,9 @@ contextBridge.exposeInMainWorld("zcode", {
   /** 读取窗口最大化状态与系统原生圆角能力 */
   getDesktopWindowChromeState: (): Promise<DesktopWindowChromeState> =>
     ipcRenderer.invoke(PlatformChannels.GetDesktopWindowChromeState),
+  /** 关闭闲置 agent 浏览器（S8/U95-N29；主进程仅 Linux 实现） */
+  closeIdleAgentBrowsers: (): Promise<CloseIdleAgentBrowsersResult> =>
+    ipcRenderer.invoke(PlatformChannels.CloseIdleAgentBrowsers),
   /** 注册窗口最大化状态与系统原生圆角能力变化回调 */
   onDesktopWindowChromeStateChanged: (
     callback: (state: DesktopWindowChromeState) => void,

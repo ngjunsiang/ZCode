@@ -681,6 +681,8 @@ export const memoryBudgetWarningPayloadSchema = z.object({
   memHighMib: z.number().positive().optional(),
   swapCurrentMib: z.number().nonnegative().optional(),
   swapMaxMib: z.number().positive().optional(),
+  /** S8/N29：warning 剧集持续 ≥30min（恰一次置位后随剧集发射携带；剧集结束消失）。 */
+  sustainedWarning: z.boolean().optional(),
 });
 export type MemoryBudgetWarningPayload = z.infer<typeof memoryBudgetWarningPayloadSchema>;
 

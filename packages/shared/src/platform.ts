@@ -571,6 +571,11 @@ export interface DesktopCloseToTrayCapability {
   gnomeLikeWithoutTray: boolean;
 }
 
+/** S8/U95-N29「关闭闲置 agent 浏览器」结果：SIGTERM 送达的进程数。 */
+export interface CloseIdleAgentBrowsersResult {
+  killed: number;
+}
+
 export interface DesktopWindowChromeState {
   isMaximized: boolean;
   /** 本机 macOS 主版本；非 macOS 或无法解析时为 null。 */
@@ -1238,6 +1243,9 @@ export interface IPlatformService {
 
   /** 读取当前桌面窗口最大化状态与系统原生圆角能力 */
   getDesktopWindowChromeState?(): Promise<DesktopWindowChromeState>;
+
+  /** Renderer → Main：终止闲置 agent 浏览器（ms-playwright-mcp chrome；confirm 由 renderer 先行）。仅 Linux 桌面实现（S8/U95-N29）。 */
+  closeIdleAgentBrowsers?(): Promise<CloseIdleAgentBrowsersResult>;
 
   /** 注册桌面窗口最大化状态与系统原生圆角能力变化回调 */
   onDesktopWindowChromeStateChanged?(
