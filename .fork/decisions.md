@@ -1397,3 +1397,34 @@ deleted; **origin copies are NOT deleted until the user's explicit push-go.**
 Tips at deletion: `patch/3.14.3` = `2b8841d6`, `patch/3.15.1` = `9529fe40`,
 `patch/3.16.1` = `c94c973a`. Recovery: `git branch <name> <sha>` (or from
 origin).
+
+## ADR-042: Memory-budget graduated response — chip in the top bar, rotating operator actions, watchdog-guided agents (U95/N29) {2026-11-30}
+
+The 2026-11-30 episode (scope pegged at the 4G swap cap for hours at mid
+RAM; host globally 14.1/15Gi swapped) showed S7's warning reaching nobody
+with an action: the RootShell overlay covers the pane-header session menu,
+and neither agents nor operator get direction. Same day, the operator
+resolved the pressure by disabling unused plugins — the remediation exists
+but is not surfaced.
+
+**Decision (user-directed design session 2026-11-30):** amend ADR-040's
+"warn, never act" to "warn, then ADVISE — never auto-act". Three slices in
+S8 (spec-memory-bounding.md): (1) the banner becomes a compact chip inside
+the top bar (DesktopTopOverlay), red at critical (D1/D2); (2) the chip shows
+one rotating operator action at a time (30 s, hover-pause), executing
+in-place behind confirm dialogs (D3/D4) — disable-plugins opens the filtered
+Marketplace, close-idle-agent-browsers runs a new IPlatformService main-side
+kill (ms-playwright-mcp chrome with idle-owning pairs), restart-app
+relaunches; (3) on critical escalation or a warning episode reaching 30 min
+(`sustainedWarning`, N29), the renderer injects a guidance message into
+every BUSY session via v4 guide delivery (D5/D6 — idle sessions excluded:
+guide would start a turn).
+
+**Still rejected (carry-over):** automatic destructive response — no
+auto-restart, no automatic session/workspace killing, no admission refusal.
+Actions are confirm-gated operator choices; agent messages are advisory
+steering only. Root causes (MCP-pool idle-retire, session lifetime, registry
+pruning) remain separate slices per the complexity rule.
+
+**Numbering:** continues **U95 / N29**, intent I-13 (memory bounding,
+unchanged). Next: U96 / N30 / ADR-043.
