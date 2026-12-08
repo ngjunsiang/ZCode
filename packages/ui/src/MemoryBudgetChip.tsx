@@ -25,6 +25,9 @@ import { requestPluginStoreOpen } from "@/lib/pluginStoreNavigation.js";
  * 关闲置浏览器走 IPlatformService.closeIdleAgentBrowsers（主进程执行，仅 Linux）；
  * 重启走 executeDesktopCommand(RelaunchApp)；禁用插件导航到插件市场
  * （导航即动作——盲选禁用需要选择器，spec 已注记该偏差）。
+ * S8/N30：close-browsers 按 payload 的 hasAgentBrowsers 门控进轮播（absent =
+ * 不进轮播），renderer 不探测；点击后 killed=0 发中性 info toast（≤1 tick
+ * 滞后窗口内浏览器可能已退出或全忙碌），不再用成功框架报「已关闭 0 个」。
  */
 
 const ACTION_ROTATION_MS = 30_000;
@@ -45,27 +48,25 @@ export function MemoryBudgetChip() {
 
   const actions = useMemo<ChipAction[]>(() => {
     if (!platform) return [];
-    return [
-      {
-        id: "disable-plugins",
-        label: intl.formatMessage({ id: "app.memoryBudget.actionDisablePlugins" }),
-        // 打开插件市场（导航即动作；启用中的插件在那里统一管理）。
-        run: () => requestPluginStoreOpen(),
-      },
-      {
-        id: "close-browsers",
-        label: intl.formatMessage({ id: "app.memoryBudget.actionCloseBrowsers" }),
-        run: async () => {
-          const confirmed = await requestConfirmation({
-            title: intl.formatMessage({ id: "app.memoryBudget.confirmCloseBrowsersTitle" }),
-            description: intl.formatMessage({
-              id: "app.memoryBudget.confirmCloseBrowsersDescription",
-            }),
-            confirmLabel: intl.formatMessage({ id: "app.memoryBudget.actionCloseBrowsers" }),
-            confirmVariant: "destructive",
-          });
-          if (!confirmed) return;
-          const result = await platform.closeIdleAgentBrowsers?.();
+    // S8/N30：close-browsers 只在 payload 报告存在 agent 浏览器（且平台能力
+    // 存在）时进轮播——payload 缺席 = 无/未知，动作不出现（renderer 不探测）。
+    const closeBrowsers: ChipAction = {
+      id: "close-browsers",
+      label: intl.formatMessage({ id: "app.memoryBudget.actionCloseBrowsers" }),
+      run: async () => {
+        const confirmed = await requestConfirmation({
+          title: intl.formatMessage({ id: "app.memoryBudget.confirmCloseBrowsersTitle" }),
+          description: intl.formatMessage({
+            id: "app.memoryBudget.confirmCloseBrowsersDescription",
+          }),
+          confirmLabel: intl.formatMessage({ id: "app.memoryBudget.actionCloseBrowsers" }),
+          confirmVariant: "destructive",
+        });
+        if (!confirmed) return;
+        const result = await platform.closeIdleAgentBrowsers?.();
+        // S8/N30：killed=0（浏览器在 ≤1 tick 滞后窗口内已退出/全忙碌）发中性
+        // info toast，不用成功框架报「已关闭 0 个」（E15）。
+        if ((result?.killed ?? 0) > 0) {
           toast(
             intl.formatMessage(
               { id: "app.memoryBudget.browsersClosed" },
@@ -73,8 +74,24 @@ export function MemoryBudgetChip() {
             ),
             { variant: "success" },
           );
-        },
+        } else {
+          toast(intl.formatMessage({ id: "app.memoryBudget.noBrowsersClosed" }), {
+            variant: "info",
+          });
+        }
       },
+    };
+    return [
+      {
+        id: "disable-plugins",
+        label: intl.formatMessage({ id: "app.memoryBudget.actionDisablePlugins" }),
+        // 打开插件市场（导航即动作；启用中的插件在那里统一管理）。
+        run: () => requestPluginStoreOpen(),
+      },
+      ...(warning?.hasAgentBrowsers === true &&
+      typeof platform.closeIdleAgentBrowsers === "function"
+        ? [closeBrowsers]
+        : []),
       {
         id: "restart-app",
         label: intl.formatMessage({ id: "app.memoryBudget.actionRestartApp" }),
@@ -90,7 +107,7 @@ export function MemoryBudgetChip() {
         },
       },
     ];
-  }, [intl, platform, requestConfirmation]);
+  }, [intl, platform, requestConfirmation, warning?.hasAgentBrowsers]);
 
   const actionsRef = useRef(actions);
   actionsRef.current = actions;

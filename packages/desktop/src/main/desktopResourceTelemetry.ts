@@ -16,6 +16,7 @@ import { BrowserWindow } from "electron";
 import os from "node:os";
 import { getSharedFinalArmsCustomEventE2EController } from "./desktopArmsCustomEvent.js";
 import { desktopRuntimeEnv } from "./desktopRuntimeEnv.js";
+import { hasAgentBrowsers } from "./idleAgentBrowserKiller.js";
 import { evaluateMemoryBudgetSample } from "./memoryBudgetWatchdog.js";
 import { mainMemoryDiagnosticsRegistry } from "./mainMemoryDiagnostics.js";
 import { addAppResourceTotals, type AppResourceTotals } from "./processResourceAppTotals.js";
@@ -105,6 +106,29 @@ let memoryLogTick = 0;
 let memorySampleWriteGate: MemorySampleWriteGate = createMemorySampleWriteGate();
 /** 自证开销时钟；只有单测会替换成可预期的假时钟。 */
 let readTelemetrySelfClockMs: () => number = () => performance.now();
+
+// S8/N30：agent 浏览器可用性——最近一次完成的 /proc 扫描结果（最多滞后一个
+// 采样 tick）；至多一个扫描在飞，进行中不叠加（与 N26 cgroup 读取同款惯例）。
+let latestAgentBrowserAvailability: boolean | undefined;
+let agentBrowserAvailabilityInFlight: Promise<void> | null = null;
+
+/** 每个 10s 采样 tick 调一次；非 Linux / 扫描在飞时不重复触发。 */
+function refreshAgentBrowserAvailability(): void {
+  if (process.platform !== "linux" || agentBrowserAvailabilityInFlight) {
+    return;
+  }
+  agentBrowserAvailabilityInFlight = hasAgentBrowsers()
+    .then((value) => {
+      latestAgentBrowserAvailability = value;
+    })
+    .catch(() => {
+      // 扫描异常按「不可用」降级：payload 不携带标记，chip 隐藏动作。
+      latestAgentBrowserAvailability = false;
+    })
+    .finally(() => {
+      agentBrowserAvailabilityInFlight = null;
+    });
+}
 
 const processResourceWindows = new ProcessResourceWindowAggregator();
 const processResourceSystemWindow = new ProcessResourceSystemWindowAggregator();
@@ -283,9 +307,15 @@ function takeSample(logger?: ResourceLogger): void {
   // N26：触发一次 scope 级 cgroup 读取（异步、至多一个在飞），供本 tick 或
   // 下一 tick 的 [memory] 心跳合并。
   refreshAppScopeResourceCounters();
+  // S8/N30：同一 tick 触发一次 agent 浏览器可用性扫描（异步、至多一个在飞）。
+  refreshAgentBrowserAvailability();
   // S7/U93-N27：同一 tick 上评估预算看门狗（读最近一次完成的 cgroup 读数，
   // 滞后 ≤1 tick，与 [memory] 心跳同源；跃迁经 sink 发射，见 main/index.ts）。
-  evaluateMemoryBudgetSample(latestAppScopeResourceCounters());
+  // S8/N30 接线（可用性扫描与 N26 cgroup 读取同款 ≤1 tick 滞后；零休眠
+  // /proc 扫描，不采样判闲）。
+  evaluateMemoryBudgetSample(latestAppScopeResourceCounters(), Date.now(), {
+    hasAgentBrowsers: latestAgentBrowserAvailability,
+  });
 
   const now = Date.now();
   const samples: ProcessRoleSample[] = [];

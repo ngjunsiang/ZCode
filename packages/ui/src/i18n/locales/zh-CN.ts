@@ -1827,6 +1827,8 @@ const zhCN: Record<string, string> = {
   "app.memoryBudget.confirmRestartDescription":
     "重启会释放全部 agent 会话占用的内存，正在运行的回合将会中断。",
   "app.memoryBudget.browsersClosed": "已关闭 {count} 个浏览器进程",
+  // S8/N30 零杀结果是中性 info 提示，不用成功框架报「已关闭 0 个」
+  "app.memoryBudget.noBrowsersClosed": "没有可关闭的闲置 agent 浏览器",
   // S8/U95-N29 经 v4 guide 通道注入忙碌会话的引导文案
   "app.memoryBudget.injectIntro": "系统提示：宿主内存预算紧张（{stats}）。请协助释放内存：",
   "app.memoryBudget.injectBulletBrowsers":

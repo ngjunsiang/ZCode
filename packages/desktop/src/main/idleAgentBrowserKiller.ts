@@ -4,6 +4,8 @@ import { readFile, readdir } from "node:fs/promises";
  * S8/U95-N29「关闭闲置 agent 浏览器」的主进程执行体（spec-memory-bounding.md
  * S8 操作目录第 2 项）。Renderer 无 /proc 访问能力，动作经 IPlatformService
  * invoke 到这里执行；仅 Linux 桌面有意义，其它平台恒返回 { killed: 0 }。
+ * S8/N30 另外导出 tick 侧可用性探测 hasAgentBrowsers()（只判存在不判闲），
+ * 供遥测采样接线进看门狗 payload。
  *
  * 判闲启发式与运维脚本 zcode-playwright-mcp-sweep 同族：
  * - 目标限定 `@playwright/mcp` MCP 进程对（npm 包装 + node 服务）后代中、
@@ -160,6 +162,24 @@ async function listProcessPids(): Promise<number[]> {
   return entries.filter((entry) => /^\d+$/.test(entry)).map((entry) => Number(entry));
 }
 
+/**
+ * /proc 平铺快照采集——closeIdleAgentBrowserTrees 与 hasAgentBrowsers 共用的
+ * 单一来源（S8/N30 抽取，避免第二份拷贝）。/proc 目录列举失败（容器/权限）
+ * 降级为空数组：两个调用方都把空快照视为「无事可做」（关闭返回 killed 0，
+ * 可用性返回 false），与既有失败语义一致。
+ */
+async function collectProcSnapshots(): Promise<AgentBrowserProcSnapshot[]> {
+  let pids: number[];
+  try {
+    pids = await listProcessPids();
+  } catch {
+    return [];
+  }
+  return (await Promise.all(pids.map((pid) => readProcSnapshot(pid)))).filter(
+    (proc): proc is AgentBrowserProcSnapshot => proc !== null,
+  );
+}
+
 /** /proc/<pid>/stat 的 utime+stime（第 14/15 字段；comm 可含空格，从最后一个 `)` 后切分）。 */
 async function readCpuTicks(pid: number): Promise<number | null> {
   try {
@@ -186,15 +206,7 @@ export async function closeIdleAgentBrowserTrees(): Promise<{ killed: number }> 
   if (process.platform !== "linux") {
     return { killed: 0 };
   }
-  let pids: number[];
-  try {
-    pids = await listProcessPids();
-  } catch {
-    return { killed: 0 };
-  }
-  const snapshots = (await Promise.all(pids.map((pid) => readProcSnapshot(pid)))).filter(
-    (proc): proc is AgentBrowserProcSnapshot => proc !== null,
-  );
+  const snapshots = await collectProcSnapshots();
 
   const wrappers = snapshots.filter(
     (proc) => proc.cmdline.includes(PLAYWRIGHT_MCP_MARK) && proc.comm !== "chrome",
@@ -243,4 +255,20 @@ export async function closeIdleAgentBrowserTrees(): Promise<{ killed: number }> 
     }
   }
   return { killed };
+}
+
+/**
+ * S8/N30 可用性探测：是否存在挂 ms-playwright-mcp 浏览器的 @playwright/mcp
+ * 进程对。只在遥测 tick 上调（desktopResourceTelemetry 接线），零休眠 /proc
+ * 扫描：可用性只判存在不判闲——判闲需 1.5s 采样，tick 上太贵；全忙碌舰队
+ * 的极端情形由点击时的中性 toast 兜底。选择器以空忙碌集调用，与点击时的
+ * 闲置选择共用同一「进程对 + 已挂 chrome」判据（单一事实来源）。
+ * 非 Linux / /proc 不可读 → false（安全降级：chip 隐藏该动作）。
+ */
+export async function hasAgentBrowsers(): Promise<boolean> {
+  if (process.platform !== "linux") {
+    return false;
+  }
+  const snapshots = await collectProcSnapshots();
+  return selectIdleAgentBrowserTargets(snapshots, new Set()).length > 0;
 }

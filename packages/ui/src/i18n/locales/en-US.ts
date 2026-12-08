@@ -2000,6 +2000,8 @@ const enUS: Record<string, string> = {
   "app.memoryBudget.confirmRestartDescription":
     "Restarting releases all memory held by agent sessions. Running turns will stop.",
   "app.memoryBudget.browsersClosed": "Closed {count} browser process(es)",
+  // S8/N30 zero-kill outcome is neutral info, never success-framed "Closed 0"
+  "app.memoryBudget.noBrowsersClosed": "No idle agent browsers to close",
   // S8/U95-N29 guidance injected into busy sessions via v4 guide delivery
   "app.memoryBudget.injectIntro":
     "System notice: host memory budget is under pressure ({stats}). Please help free memory:",
