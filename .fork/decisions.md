@@ -1428,3 +1428,37 @@ pruning) remain separate slices per the complexity rule.
 
 **Numbering:** continues **U95 / N29**, intent I-13 (memory bounding,
 unchanged). Next: U96 / N30 / ADR-043.
+
+## ADR-043: Memory-budget chip action gating — availability-driven rotation and honest zero-kill toast (U96/N30) {2026-12-08}
+
+The first real S8 episode (2026-12-02) showed the chip's action catalog
+firing blind: "Close idle agent browsers" sits in the rotation
+unconditionally, so with no agent browser attached the operator was offered
+a remediation that could do nothing — and confirming it produced a success
+toast "Closed 0 browser process(es)", success framing on a no-op. Same
+episode surfaced a killer defect: the busy-sampling walker recursed into
+chrome subtrees, so routine renderer CPU ticks falsely marked idle pairs
+busy and idle browsers could never be selected (fixed separately in
+32f116d2 — sampling now truncates at the chrome main process).
+
+**Decision (user-approved 2026-12-08):** gate the action on main-side
+availability instead of renderer probing. (1) `MemoryBudgetWarningPayload`
+gains optional `hasAgentBrowsers: boolean`, computed in main per telemetry
+tick by a zero-sleep `/proc` scan (existence of an attached
+`ms-playwright-mcp` chrome under an `@playwright/mcp` pair — idleness is
+NOT evaluated per tick; the 1.5s busy sample stays click-time-only, and a
+fully-busy fleet degrades to the neutral toast at click). The scan flows
+into `evaluateMemoryBudgetSample` as an observation input — the watchdog
+stays a pure state machine (no IO, no new timer; ≤1-tick lag, the same
+idiom as the N26 cgroup counters) — and is attached to warning/critical
+payloads only when true. (2) The chip includes the action only when
+`hasAgentBrowsers === true` AND the `platform.closeIdleAgentBrowsers`
+capability exists. (3) `killed === 0` at click emits a neutral info toast
+(`app.memoryBudget.noBrowsersClosed`), never a success-framed "Closed 0";
+the rotation self-corrects on the next ≤60s watchdog refresh — no
+post-click re-probe IPC. ADR-042's "advise, never auto-act" stance is
+unchanged: this gating is presentation honesty about an existing operator
+action, not a new action class.
+
+**Numbering:** continues **U96 / N30**, intent I-13 (memory bounding,
+unchanged). Next: U97 / N31 / ADR-044.
