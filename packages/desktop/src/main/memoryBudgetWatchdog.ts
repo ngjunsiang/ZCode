@@ -12,6 +12,8 @@ import type { MemoryBudgetWarningPayload } from "@zcode/shared";
  * 设计约束（spec-memory-bounding.md S7）：
  * - 只观察，不动作：不重启、不杀会话、不拒绝新工作（规则 7）。
  * - 无新定时器（规则 5）：挂在 desktopResourceTelemetry 既有的 10s 采样 tick 上。
+ *   S8/N30 的可用性观察输入（hasAgentBrowsers）同乘该 tick：调用方自带
+ *   IO（/proc 扫描），本文件只收观察结果，规则 5/「只观察，不动作」不变。
  * - 纯状态机：本文件不做 IO、不持有 electron 引用；发射通过注册的 sink。
  * - 阈值是常量而非旋钮：预算由 sysadmin wrapper 持有，看门狗读什么用什么
  *   （memory.high / memory.swap.max 实时读取，改预算无需改代码）。
@@ -128,12 +130,22 @@ function emit(level: MemoryBudgetLevel): void {
     ...(level !== "normal" && state.sustainedWarningActive
       ? { sustainedWarning: true as const }
       : {}),
+    // S8/N30：可用性观察仅在 warning/critical 发射携带（true 才带）——renderer
+    // 以 absent = 不进轮播；normal/resolved 恒不携带（剧集结束即失义）。
+    ...(level !== "normal" && lastHasAgentBrowsers === true
+      ? { hasAgentBrowsers: true as const }
+      : {}),
   };
   sink(countersPayload);
 }
 
 // 最近一次有效读数（发射时回填 current/limit 字段用）。
 let lastReadingCounters: BudgetCounters = {};
+
+// S8/N30：最近一次可用性观察（true = 存在挂 ms-playwright-mcp 浏览器的
+// @playwright/mcp 进程对）。镜像 lastReadingCounters 惯例：emit() 读最近一次
+// 观察，接受 ≤1 tick 滞后；absent（undefined）= 无/未知，payload 不携带。
+let lastHasAgentBrowsers: boolean | undefined = undefined;
 
 function numberOrUndefined(key: string): number | undefined {
   const value = lastReadingCounters[key];
@@ -142,12 +154,18 @@ function numberOrUndefined(key: string): number | undefined {
 
 /**
  * 每个采样 tick 调一次（10s）。样本缺字段时不推进也不清零 streak（spec E5：
- * 读数抖动不产生假跃迁）；只有有效样本能改变水位。
+ * 读数抖动不产生假跃迁）；只有有效样本能改变水位。S8/N30：availability 是
+ * 同一 tick 上的可用性观察输入（调用方做 /proc IO，本文件只记账），给了
+ * 布尔值就更新 lastHasAgentBrowsers（未给则保留上次观察，≤1 tick 滞后）。
  */
 export function evaluateMemoryBudgetSample(
   counters: BudgetCounters,
   nowMs: number = Date.now(),
+  availability?: { hasAgentBrowsers?: boolean },
 ): MemoryBudgetWatchdogState {
+  if (typeof availability?.hasAgentBrowsers === "boolean") {
+    lastHasAgentBrowsers = availability.hasAgentBrowsers;
+  }
   const { swapRatio, memRatio } = readRatios(counters);
   const hasSwap = swapRatio !== null;
   const hasMem = memRatio !== null;
@@ -239,6 +257,7 @@ export function resetMemoryBudgetWatchdogForTest(): void {
     sustainedWarningActive: false,
   };
   lastReadingCounters = {};
+  lastHasAgentBrowsers = undefined;
   sink = null;
 }
 

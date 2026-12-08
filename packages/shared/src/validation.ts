@@ -690,6 +690,8 @@ export const memoryBudgetWarningPayloadSchema = z.object({
   swapMaxMib: z.number().positive().optional(),
   /** S8/N29：warning 剧集持续 ≥30min（恰一次置位后随剧集发射携带；剧集结束消失）。 */
   sustainedWarning: z.boolean().optional(),
+  /** S8/N30：main 每 tick 零休眠扫描——存在挂 ms-playwright-mcp 浏览器的 @playwright/mcp 进程对（只判存在，不判闲）。true 才携带；absent = 无/未知。 */
+  hasAgentBrowsers: z.boolean().optional(),
 });
 export type MemoryBudgetWarningPayload = z.infer<typeof memoryBudgetWarningPayloadSchema>;
 

@@ -351,3 +351,83 @@ describe("memoryBudgetWatchdog sustained warning (S8/N29)", () => {
     expect(marks.length).toBeGreaterThanOrEqual(1);
   });
 });
+
+/**
+ * S8/N30 可用性观察输入（spec-memory-bounding.md S8 amendment U96/N30）：
+ * availability.hasAgentBrowsers 由 desktopResourceTelemetry 每 tick 零休眠
+ * /proc 扫描后传入（本文件只记账，不做 IO）。true 时随 warning/critical
+ * 发射携带 hasAgentBrowsers，false/缺省不携带；normal/resolved 恒不携带。
+ * 模块态保留最后一次布尔观察（≤1 tick 滞后，镜像 lastReadingCounters 惯例）。
+ */
+describe("memoryBudgetWatchdog agent-browser availability (S8/N30)", () => {
+  const warnCounters = () =>
+    counters({ swapCurrentMib: 3500, swapMaxMib: 4000, memCurrentMib: 3000, memHighMib: 6144 });
+  const criticalCounters = () =>
+    counters({ swapCurrentMib: 3500, swapMaxMib: 4000, memCurrentMib: 6100, memHighMib: 6144 });
+  const clearCounters = () =>
+    counters({ swapCurrentMib: 3000, swapMaxMib: 4000, memCurrentMib: 3000, memHighMib: 6144 });
+
+  let emitted: MemoryBudgetWarningPayload[];
+
+  beforeEach(() => {
+    resetMemoryBudgetWatchdogForTest();
+    emitted = [];
+    setMemoryBudgetWarningSink((payload) => emitted.push(payload));
+  });
+
+  function feed(
+    count: number,
+    sample: () => Record<string, number>,
+    availability?: { hasAgentBrowsers?: boolean },
+  ): void {
+    for (let i = 0; i < count; i += 1) {
+      evaluateMemoryBudgetSample(sample(), undefined, availability);
+    }
+  }
+
+  it("availability true → warning 跃迁 payload 携带 hasAgentBrowsers，剧集内 refresh 同剧集号也携带", () => {
+    feed(30, warnCounters, { hasAgentBrowsers: true });
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0]?.level).toBe("warning");
+    expect(emitted[0]?.hasAgentBrowsers).toBe(true);
+    const episodeId = emitted[0]?.episodeId;
+    feed(6, warnCounters, { hasAgentBrowsers: true });
+    expect(emitted).toHaveLength(2);
+    expect(emitted[1]?.level).toBe("warning");
+    expect(emitted[1]?.episodeId).toBe(episodeId);
+    expect(emitted[1]?.hasAgentBrowsers).toBe(true);
+  });
+
+  it("availability false → payload 不携带 hasAgentBrowsers", () => {
+    feed(30, warnCounters, { hasAgentBrowsers: false });
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0]?.level).toBe("warning");
+    expect(emitted[0]?.hasAgentBrowsers).toBeUndefined();
+  });
+
+  it("升级 critical 且可用 → critical 跃迁 payload 携带 hasAgentBrowsers", () => {
+    feed(12, criticalCounters, { hasAgentBrowsers: true });
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0]?.level).toBe("critical");
+    expect(emitted[0]?.reason).toBe("memCeiling");
+    expect(emitted[0]?.hasAgentBrowsers).toBe(true);
+  });
+
+  it("回 normal（resolved）即使可用也不携带 hasAgentBrowsers", () => {
+    feed(30, warnCounters, { hasAgentBrowsers: true });
+    expect(emitted).toHaveLength(1);
+    feed(1, clearCounters, { hasAgentBrowsers: true });
+    expect(emitted).toHaveLength(2);
+    expect(emitted[1]?.level).toBe("normal");
+    expect(emitted[1]?.reason).toBe("resolved");
+    expect(emitted[1]?.hasAgentBrowsers).toBeUndefined();
+  });
+
+  it("可用性只在首个 tick 传入、其后缺省——最后的布尔值在后续 warning 发射中保持（≤1 tick 滞后的模块态语义）", () => {
+    evaluateMemoryBudgetSample(warnCounters(), undefined, { hasAgentBrowsers: true });
+    feed(29, warnCounters);
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0]?.level).toBe("warning");
+    expect(emitted[0]?.hasAgentBrowsers).toBe(true);
+  });
+});
