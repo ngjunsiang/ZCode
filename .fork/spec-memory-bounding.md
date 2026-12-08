@@ -323,6 +323,37 @@ main watchdog (10s tick)                  renderer                            CL
 - E13: non-Linux / missing limits → no chip, no injection (S7 E4
   inherited); web/mobile remote unaffected (subscription no-op inherited).
 
+**S8 amendment (U96/N30, approved 2026-12-08).** First real episode
+(2026-12-02) exposed two defects. (a) The "Close idle agent browsers"
+action sits in the D4 rotation unconditionally: with no agent browser
+attached it still appeared, and confirming it produced a success toast
+"Closed 0 browser process(es)" — success framing on a no-op is misleading.
+(b) The killer's busy-sampling walker recursed into chrome subtrees, so
+routine renderer CPU ticks falsely marked idle pairs busy (fixed
+separately in 32f116d2: sampling truncates at the chrome main process).
+Amendment decisions:
+1. `MemoryBudgetWarningPayload` gains optional `hasAgentBrowsers: boolean`
+   — computed in main per telemetry tick by a zero-sleep `/proc` scan
+   (attached-browser existence only, NOT idleness: the 1.5s busy sample
+   stays click-time-only; a fully-busy fleet degrades to the neutral toast
+   at click). Passed into `evaluateMemoryBudgetSample` as an observation
+   input — the watchdog stays IO-free and the value rides the existing 10s
+   tick (no new timer; ≤1-tick lag, the same idiom as the N26 cgroup
+   counters). Attached to warning/critical payloads only when true;
+   absent on normal/resolved.
+2. The chip includes "Close idle agent browsers" in the rotation only when
+   `hasAgentBrowsers === true` AND `platform.closeIdleAgentBrowsers`
+   exists (capability check).
+3. `killed === 0` at click → neutral info toast
+   (`app.memoryBudget.noBrowsersClosed`), never a success-framed
+   "Closed 0". List refresh self-corrects on the next ≤60s watchdog
+   refresh — no post-click re-probe IPC.
+- E14: no attached agent browsers → close-browsers action absent from the
+  rotation (payload lacks `hasAgentBrowsers`); browsers attach → next
+  refresh (≤60s) adds it.
+- E15: click with zero idle targets → neutral toast, no success framing;
+  click with kills → success toast with the process count as before.
+
 **Out of scope (root causes stay separate slices).** MCP-pool idle-retire,
 close-session-without-delete verb, healthy-pane workspace restart, persisted-
 session registry pruning; the external operator sweep script remains the
