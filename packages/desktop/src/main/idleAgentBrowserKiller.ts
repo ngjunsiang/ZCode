@@ -86,6 +86,55 @@ export function selectIdleAgentBrowserTargets(
   return [...targets];
 }
 
+/**
+ * 纯采样集收集器：给定进程快照，返回每个 @playwright/mcp 进程对应采样
+ * CPU tick 的 pid 集合（进程对自身 + 非 chrome 后代）。chrome 主进程
+ * （命令行携带 ms-playwright-mcp profile 且 comm 为 chrome）自身不采样，
+ * 且采样在此截断、不进入其子树：chrome 子进程（renderer/gpu 等）命令行
+ * 不重复 --user-data-dir（profile 标记只在主进程），继续下钻会把它们误
+ * 采样，而其例行 tick 会把闲置进程对误判为忙碌 → 闲置浏览器永远关不掉。
+ */
+export function collectBusySamplePids(
+  snapshots: AgentBrowserProcSnapshot[],
+): Map<number, number[]> {
+  const byPid = new Map<number, AgentBrowserProcSnapshot>();
+  const childrenByPpid = new Map<number, number[]>();
+  for (const proc of snapshots) {
+    byPid.set(proc.pid, proc);
+    const list = childrenByPpid.get(proc.ppid);
+    if (list) {
+      list.push(proc.pid);
+    } else {
+      childrenByPpid.set(proc.ppid, [proc.pid]);
+    }
+  }
+
+  const wrappers = snapshots.filter(
+    (proc) => proc.cmdline.includes(PLAYWRIGHT_MCP_MARK) && proc.comm !== "chrome",
+  );
+
+  const samplePidsByWrapper = new Map<number, number[]>();
+  for (const wrapper of wrappers) {
+    const samplePids = [wrapper.pid];
+    const walk = (pid: number): void => {
+      for (const child of childrenByPpid.get(pid) ?? []) {
+        const proc = byPid.get(child);
+        if (!proc) continue;
+        if (proc.cmdline.includes(PROFILE_MARK) && proc.comm === "chrome") {
+          // chrome 主进程：自身 tick 非忙碌信号，子树全是 chrome 内部进程，
+          // 同样非忙碌信号——不再下钻（否则 renderer 例行 tick 误判忙碌）。
+          continue;
+        }
+        samplePids.push(child);
+        walk(child);
+      }
+    };
+    walk(wrapper.pid);
+    samplePidsByWrapper.set(wrapper.pid, samplePids);
+  }
+  return samplePidsByWrapper;
+}
+
 async function readProcSnapshot(pid: number): Promise<AgentBrowserProcSnapshot | null> {
   try {
     const [comm, cmdline, status] = await Promise.all([
@@ -156,31 +205,10 @@ export async function closeIdleAgentBrowserTrees(): Promise<{ killed: number }> 
 
   // 判忙采样：进程对自身 + 非 chrome 后代的 CPU tick（chrome 渲染进程自己会
   // 周期性耗 tick，不能作为忙碌信号——判据是 MCP 进程对是否在服务调用）。
-  const samplePidsByWrapper = new Map<number, number[]>();
-  const childrenByPpid = new Map<number, number[]>();
-  for (const proc of snapshots) {
-    const list = childrenByPpid.get(proc.ppid);
-    if (list) {
-      list.push(proc.pid);
-    } else {
-      childrenByPpid.set(proc.ppid, [proc.pid]);
-    }
-  }
-  for (const wrapper of wrappers) {
-    const samplePids = [wrapper.pid];
-    const walk = (pid: number): void => {
-      for (const child of childrenByPpid.get(pid) ?? []) {
-        const proc = snapshots.find((candidate) => candidate.pid === child);
-        if (!proc) continue;
-        if (!proc.cmdline.includes(PROFILE_MARK) || proc.comm !== "chrome") {
-          samplePids.push(child);
-        }
-        walk(child);
-      }
-    };
-    walk(wrapper.pid);
-    samplePidsByWrapper.set(wrapper.pid, samplePids);
-  }
+  // chrome 子进程（renderer/gpu 等）命令行不携带 profile 标记，会被误采样；
+  // 其例行 tick 会把闲置进程对误判为忙碌 → 采样在 chrome 主进程处截断，
+  // 不进入其子树（见 collectBusySamplePids）。
+  const samplePidsByWrapper = collectBusySamplePids(snapshots);
 
   const ticksBefore = new Map<number, number | null>();
   for (const samplePids of samplePidsByWrapper.values()) {
