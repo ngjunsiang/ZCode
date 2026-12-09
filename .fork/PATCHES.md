@@ -30,6 +30,21 @@ silent merge-drops found by the port's packaging build (ensureModelReady on
 CLI turbo typecheck is now a required port gate (root typecheck does not
 cover apps/zcode-cli).**
 
+**4.2.0 port provenance (ADR-044, 2026-12-09): series source = `origin/patch/4.0.0`
+tip `acc04eb3` onto vendor sync `82a618d4` (untagged v4.2.0; tags stop at
+v4.0.0). 66/66 commits replayed + U15 re-expressed (`7b4cafc0`, value
+4.2.0), zero intent retires. 9 conflict resolutions — banner
+credits/webview rework (fragment + conditional `visible` prop), oauth
+param unions, policy/inventory append-merges + real-hash re-registration.
+Two replay anomalies documented and cleaned in-series: `bccb704f` stray
+marker → `a9f86250`; the `8fda686f` replay's unresolved hunks →
+`ff8f3608` rebuild from pristine 4.2.0 + deltas. Anchor audit effective
+23/23. Gates green: root typecheck, lint 0 new warnings on fork-touched
+files, CLI turbo typecheck 34/34, engineering manifest 1276 passed /
+1 vendor-own failure (`e2eRuntimePaths`, reproduced on clean vendor main
+— I-8 document-and-skip), architecture 0 violations. Per-commit replay
+SHAs in ADR-044.**
+
 **3.16.2 port provenance: series source = `origin/patch/3.15.1` (U1–U67/N1–N19 + ADR-028 U68–U73/N20–N21, merged via PR #87) + charter `f52de4aa` (local, unpushed) + ADR-029 U74–U75/N22–N23 from `hydra/patch/3.15.1` (PR #88). NOT ported from the hydra line: exp-01..04 multi-account experiments (C-1, anchors deleted upstream — re-decide before promoting), the hydra-only AGENTS.md fork addendum (`09f37762`, self-scoped to hydra), `9bdcdd95` (depends on exp-01 registry). Official 3.15.2/3.15.3 ports U54–U58/ADR-025 (hydra/patch/3.15.3-only) are superseded-upstream at 3.16.2 — upstream carries them natively.**
 
 **3.17.1 port provenance (2026-11-02, ADR-036): series replayed from `patch/3.16.2` tip `3908cf15` onto vendor tag `v3.17.1` (`a60ba6a7`). STRUCTURAL CHANGE at 3.17.1: upstream retired the App business UT suites (~1,000 test files deleted; packages/ui/test 1146→115). Fork rows whose assertions lived in those suites (U34/U35/U36/U38/U53/U79-test/U84/U85) are **retired @3.17.1 (test home deleted upstream)** — the code patches they pinned all landed in earlier rows or are carried by fork-new files. Fork-new vitest tests (N5/N8/N11/N13/N14/N17/N18/N21/N24 + U81's re-homed predicate matrix) are re-homed into `scripts/engineering-test-files.json` (the 3.17.1 gate's explicit engineering manifest) — manifest edit registered as U87. U15 re-expressed (version 3.17.1). I-12/U86 re-check: upstream still pins node 24.14.0 (< 24.22.1 first-fixed) — U86 re-applied unchanged.**

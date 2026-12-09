@@ -1462,3 +1462,99 @@ action, not a new action class.
 
 **Numbering:** continues **U96 / N30**, intent I-13 (memory bounding,
 unchanged). Next: U97 / N31 / ADR-044.
+
+## ADR-044: 4.2.0 port record — commit-by-commit replay onto patch/4.2.0 {2026-12-09}
+
+**Context.** Upstream published v4.2.0 source as an untagged main sync
+commit `82a618d4` (no `v4.2.0` tag; tags stop at v4.0.0 — the same pattern
+as 3.18.0/3.18.1). The official CDN stable electron release is also 4.2.0
+(AppImage published 2026-12-07); mirror `main` fast-forwarded to
+`82a618d4` and pushed to origin same day with pre-push gates green
+(architecture OK / 0 violations; the affected gate selected the whole
+suite, skipped non-blocking). Port executed in the awt-registered worktree
+`~/ngjunsiang/ZCode-4.2.0`, branch `patch/4.2.0`.
+
+**Decision.** Commit-by-commit replay (cherry-pick) of the whole
+66-commit series `a4b44451..acc04eb3` (the `origin/patch/4.0.0` tip) onto
+`82a618d4`, oldest first, conflict resolutions per PATCHES.md row intent
+(the ADR-030 loop). Result: 67 commits on `patch/4.2.0` — 66 replayed +
+one new U15 re-expression commit `7b4cafc0` bumping
+`packages/desktop/package.json` version to 4.2.0. Zero intent retires;
+zero re-derivations beyond re-expression.
+
+**The 9 conflict resolutions** (source → replay SHA):
+
+- `third-party/inventory.json` (`20052256` → `403707b0`): neither side's
+  hashes were correct — upstream 4.2.0 rewrote the ledger while the fork's
+  node-pin commit had already changed `apps/zcode-cli/package.json`;
+  resolved by computing the real sha256 of the current files. Upstream's
+  24.14.0 license entry kept, the fork's 24.22.1 entry additive (both stay
+  in sources.json).
+- `architecture-policy.yaml` (`8761fcc6` → `bccb704f`): both-append merge
+  — upstream 4.2.0 added 4 new exception entries (incl.
+  `linux-window-transform-state`); the fork's fork-resume-family-files
+  block appended after.
+- `useRootOAuthEffects.ts` (`5284859a` → `a9f86250`): param-union —
+  upstream added `flow?: "polling" | "deep_link"`, the fork adds
+  `successTelemetryElementName?: string`; both kept. This commit also
+  carries the stray conflict-marker cleanup in architecture-policy.yaml
+  missed by the `bccb704f` resolution (replay anomaly, noted in its
+  message).
+- `ConversationQuotaBanner.tsx` + `SessionPane.tsx` (`8fda686f` → replay,
+  then `8d16f6b8` → `ff8f3608`): upstream 4.2.0 restructured the banner
+  (fragment + conditional `visible` prop + credits buy/history actions +
+  embedded webview). REPLAY ANOMALY: the `8fda686f` resolution was first
+  committed with unresolved props/type conflict hunks (markers) in both
+  files; the immediately-following U25 replay (`ff8f3608`) rebuilt
+  `ConversationQuotaBanner.tsx` from the pristine 4.2.0 base plus the
+  U7/U25 deltas (resume prop+button, `!resume` dismiss guard per scenario
+  7, autoResume prop+chip) and completed the SessionPane merge — final
+  tree verified correct; anomaly recorded honestly rather than rewritten.
+- ADR-018 (`7b7b492a` → `d38cde55`): `resumeApplicable` gate on the Resume
+  button in the 4.2.0 banner structure.
+- ADR-019 (`ba509007` → `0d591cb3`): autoResume visibility condition
+  re-expressed (reset-boundary / scheduled-automation keyed, not
+  entitlement availability) in HEAD's always-mounted banner call.
+- `useV4SessionQuotaBanner.ts` (`dd1e0589` → `f7149cb4`): import union;
+  the classifier call (`classifySessionQuotaBannerError`, cold-restore
+  attribution fallback) replaced three inline resolver calls — three
+  now-unused upstream imports trimmed (lint-clean).
+- `test-ids.ts` (`5769c0f6` → replay): both-append — upstream's
+  browser-extension TIDs + the fork's `TID_SETTINGS_AUTO_RESUME_SWITCH`.
+
+**Gates (real results, 2026-12-09, all run in the worktree):** root
+`pnpm typecheck` PASS (6G heap); `pnpm lint` 0 errors, and 0 new warnings
+on the four fork-touched UI files (29 vs 29 against upstream main,
+per-file oxlint); CLI turbo typecheck 34/34 (required port gate since
+ADR-041); full engineering manifest (192 files): 1276 tests passed,
+27 skipped, 1 failed — `e2eRuntimePaths.test.ts` asserting `[]` offenders
+but finding `browser/settings/manual-review/pending/browser-default-browser-setting.test.ts`
+(an upstream 4.2.0 fixture violating upstream's own new assertion) —
+REPRODUCED identically on clean vendor main `82a618d4`, so vendor-own
+failure, document-and-skip per I-8 (never `--no-verify`);
+`architecture:check --changed` OK / 0 violations.
+
+**Anchor audit: 23/23 effective** — scripted symbol checks across the
+fork∩upstream-changed intersection (42 files). The single apparent miss
+(`useAutoResume` in `scripts/engineering-test-files.json`) is an
+audit-pattern artifact: the manifest is bit-identical to patch/4.0.0's
+plus upstream's own one-line addition (`e2ePdfPageLimitFixture.test.ts`),
+and that 4.0 state was already validated by ADR-041's full-manifest run.
+
+**Intention re-check (per-version loop step 2):** I-1/I-2/I-3 — upstream
+4.2.0 still has no `resumeTurn` anywhere (grep over the vendor tree) →
+fork-only, survive unchanged. I-12 — upstream still pins node 24.14.0
+everywhere (mise.toml, engines, `.node-version`/`.nvmrc`, e2e Dockerfiles;
+verified by the pnpm engine warning during the gates) < 24.22.1 threshold
+→ U86 re-applied by replay to 14 files. I-4 — upstream touched only
+validation.ts/taskIndexRepo.ts near the scheduler, automation-types
+untouched → survives. I-6/I-11/I-13 — replayed cleanly, no upstream
+obsolescence found. U15 — upstream still ships no desktop version field →
+re-expressed with value 4.2.0 (`7b4cafc0`).
+
+**Decision/next:** port accepted; tag `v4.2.0-fork.1` at the meta commit
+on `patch/4.2.0` and push branch+tag to origin (affected-test base
+`origin/main`). Next numbering: **U97 / N31 / ADR-045**. Packaging
+(zcoder 4.2.0-1) is a separate release step pending operator go.
+
+**Not contributed upstream.** Fork-internal process.

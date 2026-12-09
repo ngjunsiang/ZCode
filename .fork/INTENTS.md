@@ -6,13 +6,15 @@ carry an `Intent` column referencing the IDs below. Intentions survive version
 bumps; patches are per-version expressions that can be adapted, rewritten, or
 retired.
 
-**Status lines updated at the 4.0 port (ADR-041, 2026-11-25).** v3.17.1 →
-v4.0.0 in one port (worktree `~/ngjunsiang/ZCode-4.0.0`); zero intent
-retires — resumeTurn/autoResume/multi-account remain fork-only, node pins
-still below threshold, force-update gate alive. oauth layer re-derived on
-upstream's snapshot-CAS session; fork migration renumbered 0007 → 0008
-(upstream took the 0007 slot). Row anchors in PATCHES.md still point at
-3.17.1-era symbols pending the release-run re-anchor pass.
+**Status lines updated at the 4.2.0 port (ADR-044, 2026-12-09).** v4.0.0 →
+v4.2.0 in one replay (worktree `~/ngjunsiang/ZCode-4.2.0`; untagged vendor
+sync `82a618d4`); zero intent retires — resume family still fork-only (no
+upstream `resumeTurn`), node pins still below threshold (upstream
+24.14.0 < 24.22.1), scheduler/auth/memory/Linux families survive; U15
+re-expressed (4.2.0); one vendor-own manifest failure documented
+(`e2eRuntimePaths`, I-8 document-and-skip). 4.0's re-derivations (oauth
+snapshot-CAS, migration 0008) stand; row anchors remain 3.17.1-era symbol
+hints pending the release-run re-anchor pass.
 
 ## What ZCodeR is
 
